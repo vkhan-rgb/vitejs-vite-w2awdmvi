@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QRFlow - Dynamic QR Code Management Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+    tailwind.config = {
+        theme: {
+            extend: {
+                borderRadius: {
+                    lg: "var(--radius)",
+                    md: "calc(var(--radius) - 2px)",
+                    sm: "calc(var(--radius) - 4px)",
+                },
+                colors: {
+                    background: "var(--background)",
+                    foreground: "var(--foreground)",
+                    card: {
+                        DEFAULT: "var(--card)",
+                        foreground: "var(--card-foreground)",
+                    },
+                    popover: {
+                        DEFAULT: "var(--popover)",
+                        foreground: "var(--popover-foreground)",
+                    },
+                    primary: {
+                        DEFAULT: "var(--primary)",
+                        foreground: "var(--primary-foreground)",
+                    },
+                    secondary: {
+                        DEFAULT: "var(--secondary)",
+                        foreground: "var(--secondary-foreground)",
+                    },
+                    muted: {
+                        DEFAULT: "var(--muted)",
+                        foreground: "var(--muted-foreground)",
+                    },
+                    accent: {
+                        DEFAULT: "var(--accent)",
+                        foreground: "var(--accent-foreground)",
+                    },
+                    destructive: {
+                        DEFAULT: "var(--destructive)",
+                        foreground: "var(--destructive-foreground)",
+                    },
+                    border: "var(--border)",
+                    input: "var(--input)",
+                    ring: "var(--ring)",
+                },
+                fontFamily: {
+                    sans: ["Inter", "system-ui", "sans-serif"],
+                }
+            },
+        }
+    };
+    </script>
+    <style>
+        :root {
+            --background: hsl(0 0% 100%);
+            --foreground: hsl(222.2 84% 4.9%);
+            --card: hsl(0 0% 100%);
+            --card-foreground: hsl(222.2 84% 4.9%);
+            --popover: hsl(0 0% 100%);
+            --popover-foreground: hsl(222.2 84% 4.9%);
+            --primary: hsl(221.2 83.2% 53.3%);
+            --primary-foreground: hsl(210 40% 98%);
+            --secondary: hsl(210 40% 96%);
+            --secondary-foreground: hsl(222.2 84% 4.9%);
+            --muted: hsl(210 40% 96%);
+            --muted-foreground: hsl(215.4 16.3% 46.9%);
+            --accent: hsl(210 40% 96%);
+            --accent-foreground: hsl(222.2 84% 4.9%);
+            --destructive: hsl(0 84.2% 60.2%);
+            --destructive-foreground: hsl(210 40% 98%);
+            --border: hsl(214.3 31.8% 91.4%);
+            --input: hsl(214.3 31.8% 91.4%);
+            --ring: hsl(221.2 83.2% 53.3%);
+            --radius: 0.5rem;
+        }
+        
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        .qr-code-placeholder {
+            background-image: repeating-linear-gradient(
+                0deg,
+                #000,
+                #000 2px,
+                transparent 2px,
+                transparent 4px
+            ),
+            repeating-linear-gradient(
+                90deg,
+                #000,
+                #000 2px,
+                transparent 2px,
+                transparent 4px
+            );
+        }
+        
+        .scan-animation {
+            animation: scanPulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes scanPulse {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-background text-foreground font-sans">
+    <!-- Navigation -->
+    <!-- @COMPONENT: Navigation [user authentication state, navigation items] -->
+    <nav class="bg-card border-b border-border sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-8">
+                    <div class="flex items-center space-x-2">
+                        <div class="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
+                            <i class="fas fa-qrcode text-primary-foreground text-sm"></i>
+                        </div>
+                        <span class="text-xl font-bold text-foreground">QRFlow</span>
+                    </div>
+                    <div class="hidden md:flex items-center space-x-6">
+                        <a href="#" class="text-foreground hover:text-primary transition-colors font-medium">Dashboard</a>
+                        <a href="#" class="text-muted-foreground hover:text-primary transition-colors">QR Codes</a>
+                        <a href="#" class="text-muted-foreground hover:text-primary transition-colors">Analytics</a>
+                        <a href="#" class="text-muted-foreground hover:text-primary transition-colors">Pricing</a>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="hidden sm:flex items-center space-x-2 bg-accent px-3 py-1 rounded-full">
+                        <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+                        <span class="text-sm text-accent-foreground" data-bind="user.remainingCodes">7 codes left</span>
+                    </div>
+                    <button class="bg-primary text-primary-foreground px-4 py-2 rounded-md hover:bg-primary/90 transition-colors font-medium">
+                        <i class="fas fa-plus mr-2"></i>New QR Code
+                    </button>
+                    <div class="flex items-center space-x-2">
+                        <img src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=32&h=32&fit=crop&crop=face" 
+                             alt="User avatar" class="w-8 h-8 rounded-full" data-mock="true" data-bind="user.avatar">
+                        <span class="hidden md:block text-sm font-medium" data-bind="user.name" data-mock="true">John Doe</span>
+                        <i class="fas fa-chevron-down text-xs text-muted-foreground"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+    <!-- @END_COMPONENT: Navigation -->
+
+    <!-- Main Content -->
+    <div class="flex">
+        <!-- Sidebar -->
+        <!-- @COMPONENT: Sidebar [navigation menu, user status] -->
+        <aside class="hidden lg:flex flex-col w-64 bg-card border-r border-border min-h-screen">
+            <div class="p-6">
+                <div class="space-y-1">
+                    <a href="#" class="flex items-center space-x-3 px-3 py-2 rounded-md bg-accent text-accent-foreground font-medium">
+                        <i class="fas fa-home text-sm"></i>
+                        <span>Dashboard</span>
+                    </a>
+                    <a href="#" class="flex items-center space-x-3 px-3 py-2 rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors">
+                        <i class="fas fa-qrcode text-sm"></i>
+                        <span>My QR Codes</span>
+                        <span class="ml-auto bg-primary text-primary-foreground text-xs px-2 py-1 rounded-full" data-bind="user.qrCodesCount" data-mock="true">3</span>
+                    </a>
+                    <a href="#" class="flex items-center space-x-3 px-3 py-2 rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors">
+                        <i class="fas fa-chart-bar text-sm"></i>
+                        <span>Analytics</span>
+                    </a>
+                    <a href="#" class="flex items-center space-x-3 px-3 py-2 rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors">
+                        <i class="fas fa-link text-sm"></i>
+                        <span>Link Management</span>
+                    </a>
+                </div>
+                
+                <div class="mt-8 pt-8 border-t border-border">
+                    <h3 class="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Account</h3>
+                    <div class="space-y-1">
+                        <a href="#" class="flex items-center space-x-3 px-3 py-2 rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors">
+                            <i class="fas fa-credit-card text-sm"></i>
+                            <span>Subscription</span>
+                        </a>
+                        <a href="#" class="flex items-center space-x-3 px-3 py-2 rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors">
+                            <i class="fas fa-cog text-sm"></i>
+                            <span>Settings</span>
+                        </a>
+                        <a href="#" class="flex items-center space-x-3 px-3 py-2 rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors">
+                            <i class="fas fa-sign-out-alt text-sm"></i>
+                            <span>Sign Out</span>
+                        </a>
+                    </div>
+                </div>
+                
+                <!-- Subscription Status -->
+                <div class="mt-8 p-4 bg-gradient-to-r from-emerald-50 to-blue-50 rounded-lg">
+                    <div class="flex items-center space-x-2 mb-2">
+                        <i class="fas fa-crown text-yellow-500"></i>
+                        <span class="font-semibold text-sm">Free Plan</span>
+                    </div>
+                    <p class="text-xs text-muted-foreground mb-3" data-bind="user.subscription.description" data-mock="true">7 of 10 QR codes used</p>
+                    <button class="w-full bg-primary text-primary-foreground text-xs py-2 rounded-md hover:bg-primary/90 transition-colors font-medium">
+                        Upgrade Plan
+                    </button>
+                </div>
+            </div>
+        </aside>
+        <!-- @END_COMPONENT: Sidebar -->
+
+        <!-- Main Dashboard Content -->
+        <main class="flex-1 p-6 lg:p-8">
+            <!-- Dashboard Header -->
+            <!-- @COMPONENT: DashboardHeader [user greeting, quick stats] -->
+            <div class="mb-8">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6">
+                    <div>
+                        <h1 class="text-3xl font-bold text-foreground mb-2" data-bind="user.greeting" data-mock="true">Welcome back, John!</h1>
+                        <p class="text-muted-foreground">Manage your dynamic QR codes and track their performance</p>
+                    </div>
+                    <div class="mt-4 sm:mt-0">
+                        <button class="bg-primary text-primary-foreground px-6 py-3 rounded-md hover:bg-primary/90 transition-colors font-medium shadow-sm">
+                            <i class="fas fa-plus mr-2"></i>Create New QR Code
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Stats Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div class="bg-card p-6 rounded-lg border border-border shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm font-medium text-muted-foreground">Total QR Codes</p>
+                                <p class="text-2xl font-bold text-foreground" data-bind="stats.totalQRCodes" data-mock="true">3</p>
+                            </div>
+                            <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-qrcode text-blue-600 text-xl"></i>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-card p-6 rounded-lg border border-border shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm font-medium text-muted-foreground">Total Scans</p>
+                                <p class="text-2xl font-bold text-foreground" data-bind="stats.totalScans" data-mock="true">1,247</p>
+                            </div>
+                            <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-chart-line text-green-600 text-xl"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4">
+                            <div class="flex items-center text-sm">
+                                <i class="fas fa-arrow-up text-green-500 text-xs mr-1"></i>
+                                <span class="text-green-600 font-medium">12%</span>
+                                <span class="text-muted-foreground ml-1">vs last month</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-card p-6 rounded-lg border border-border shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm font-medium text-muted-foreground">Active Links</p>
+                                <p class="text-2xl font-bold text-foreground" data-bind="stats.activeLinks" data-mock="true">3</p>
+                            </div>
+                            <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-link text-purple-600 text-xl"></i>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-card p-6 rounded-lg border border-border shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm font-medium text-muted-foreground">Remaining Credits</p>
+                                <p class="text-2xl font-bold text-foreground" data-bind="stats.remainingCredits" data-mock="true">7</p>
+                            </div>
+                            <div class="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-coins text-orange-600 text-xl"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- @END_COMPONENT: DashboardHeader -->
+
+            <!-- Recent QR Codes Section -->
+            <!-- @COMPONENT: QRCodesList [QR codes data, editing capabilities] -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="lg:col-span-2">
+                    <div class="bg-card rounded-lg border border-border shadow-sm">
+                        <div class="p-6 border-b border-border">
+                            <div class="flex items-center justify-between">
+                                <h2 class="text-xl font-semibold text-foreground">My QR Codes</h2>
+                                <button class="text-sm text-primary hover:text-primary/80 font-medium">
+                                    View All <i class="fas fa-arrow-right ml-1 text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="p-6">
+                            <!-- @MAP: qrCodes.map(qrCode => ( -->
+                            <div class="space-y-4">
+                                <!-- QR Code Item 1 -->
+                                <div class="flex items-center space-x-4 p-4 border border-border rounded-lg hover:bg-accent/50 transition-colors">
+                                    <div class="w-16 h-16 bg-white border border-border rounded-lg flex items-center justify-center qr-code-placeholder"></div>
+                                    <div class="flex-1">
+                                        <h3 class="font-medium text-foreground" data-bind="qrCode.name" data-mock="true">Company Website</h3>
+                                        <p class="text-sm text-muted-foreground" data-bind="qrCode.currentUrl" data-mock="true">https://company.com/landing</p>
+                                        <div class="flex items-center space-x-4 mt-1">
+                                            <span class="text-xs text-muted-foreground" data-bind="qrCode.scans" data-mock="true">423 scans</span>
+                                            <span class="text-xs text-muted-foreground" data-bind="qrCode.lastScan" data-mock="true">Last scan: 2 hours ago</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center space-x-2">
+                                        <button class="p-2 text-muted-foreground hover:text-primary hover:bg-accent rounded-md transition-colors" data-event="click:editQRCode">
+                                            <i class="fas fa-edit text-sm"></i>
+                                        </button>
+                                        <button class="p-2 text-muted-foreground hover:text-primary hover:bg-accent rounded-md transition-colors" data-event="click:downloadQRCode">
+                                            <i class="fas fa-download text-sm"></i>
+                                        </button>
+                                        <button class="p-2 text-muted-foreground hover:text-destructive hover:bg-accent rounded-md transition-colors" data-event="click:deleteQRCode">
+                                            <i class="fas fa-trash text-sm"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- QR Code Item 2 -->
+                                <div class="flex items-center space-x-4 p-4 border border-border rounded-lg hover:bg-accent/50 transition-colors">
+                                    <div class="w-16 h-16 bg-white border border-border rounded-lg flex items-center justify-center qr-code-placeholder"></div>
+                                    <div class="flex-1">
+                                        <h3 class="font-medium text-foreground" data-bind="qrCode.name" data-mock="true">Product Catalog</h3>
+                                        <p class="text-sm text-muted-foreground" data-bind="qrCode.currentUrl" data-mock="true">https://shop.company.com/catalog</p>
+                                        <div class="flex items-center space-x-4 mt-1">
+                                            <span class="text-xs text-muted-foreground" data-bind="qrCode.scans" data-mock="true">789 scans</span>
+                                            <span class="text-xs text-muted-foreground" data-bind="qrCode.lastScan" data-mock="true">Last scan: 1 day ago</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center space-x-2">
+                                        <button class="p-2 text-muted-foreground hover:text-primary hover:bg-accent rounded-md transition-colors" data-event="click:editQRCode">
+                                            <i class="fas fa-edit text-sm"></i>
+                                        </button>
+                                        <button class="p-2 text-muted-foreground hover:text-primary hover:bg-accent rounded-md transition-colors" data-event="click:downloadQRCode">
+                                            <i class="fas fa-download text-sm"></i>
+                                        </button>
+                                        <button class="p-2 text-muted-foreground hover:text-destructive hover:bg-accent rounded-md transition-colors" data-event="click:deleteQRCode">
+                                            <i class="fas fa-trash text-sm"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- QR Code Item 3 -->
+                                <div class="flex items-center space-x-4 p-4 border border-border rounded-lg hover:bg-accent/50 transition-colors">
+                                    <div class="w-16 h-16 bg-white border border-border rounded-lg flex items-center justify-center qr-code-placeholder"></div>
+                                    <div class="flex-1">
+                                        <h3 class="font-medium text-foreground" data-bind="qrCode.name" data-mock="true">Contact Information</h3>
+                                        <p class="text-sm text-muted-foreground" data-bind="qrCode.currentUrl" data-mock="true">https://company.com/contact</p>
+                                        <div class="flex items-center space-x-4 mt-1">
+                                            <span class="text-xs text-muted-foreground" data-bind="qrCode.scans" data-mock="true">35 scans</span>
+                                            <span class="text-xs text-muted-foreground" data-bind="qrCode.lastScan" data-mock="true">Last scan: 3 days ago</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center space-x-2">
+                                        <button class="p-2 text-muted-foreground hover:text-primary hover:bg-accent rounded-md transition-colors" data-event="click:editQRCode">
+                                            <i class="fas fa-edit text-sm"></i>
+                                        </button>
+                                        <button class="p-2 text-muted-foreground hover:text-primary hover:bg-accent rounded-md transition-colors" data-event="click:downloadQRCode">
+                                            <i class="fas fa-download text-sm"></i>
+                                        </button>
+                                        <button class="p-2 text-muted-foreground hover:text-destructive hover:bg-accent rounded-md transition-colors" data-event="click:deleteQRCode">
+                                            <i class="fas fa-trash text-sm"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- @END_MAP )) -->
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Quick Actions & Analytics Sidebar -->
+                <div class="space-y-6">
+                    <!-- Quick Create QR Code -->
+                    <!-- @COMPONENT: QuickCreateQR [form for quick QR creation] -->
+                    <div class="bg-card rounded-lg border border-border shadow-sm">
+                        <div class="p-6 border-b border-border">
+                            <h3 class="text-lg font-semibold text-foreground">Quick Create</h3>
+                        </div>
+                        <div class="p-6">
+                            <form class="space-y-4" data-event="submit:createQuickQRCode" data-implementation="Should validate form and create QR code">
+                                <div>
+                                    <label class="block text-sm font-medium text-foreground mb-2">QR Code Name</label>
+                                    <input type="text" placeholder="Enter name..." 
+                                           class="w-full px-3 py-2 border border-input bg-background rounded-md focus:outline-none focus:ring-2 focus:ring-ring text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-foreground mb-2">Destination URL</label>
+                                    <input type="url" placeholder="https://example.com" 
+                                           class="w-full px-3 py-2 border border-input bg-background rounded-md focus:outline-none focus:ring-2 focus:ring-ring text-sm">
+                                </div>
+                                <button type="submit" class="w-full bg-primary text-primary-foreground py-2 rounded-md hover:bg-primary/90 transition-colors font-medium">
+                                    <i class="fas fa-qrcode mr-2"></i>Generate QR Code
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                    <!-- @END_COMPONENT: QuickCreateQR -->
+
+                    <!-- Recent Activity -->
+                    <!-- @COMPONENT: RecentActivity [activity feed] -->
+                    <div class="bg-card rounded-lg border border-border shadow-sm">
+                        <div class="p-6 border-b border-border">
+                            <h3 class="text-lg font-semibold text-foreground">Recent Activity</h3>
+                        </div>
+                        <div class="p-6">
+                            <div class="space-y-4">
+                                <!-- @MAP: activities.map(activity => ( -->
+                                <div class="flex items-start space-x-3">
+                                    <div class="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0">
+                                        <i class="fas fa-eye text-green-600 text-xs"></i>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-sm text-foreground" data-bind="activity.description" data-mock="true">
+                                            <span class="font-medium">Company Website</span> was scanned
+                                        </p>
+                                        <p class="text-xs text-muted-foreground" data-bind="activity.timestamp" data-mock="true">2 hours ago</p>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-start space-x-3">
+                                    <div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
+                                        <i class="fas fa-edit text-blue-600 text-xs"></i>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-sm text-foreground" data-bind="activity.description" data-mock="true">
+                                            <span class="font-medium">Product Catalog</span> URL updated
+                                        </p>
+                                        <p class="text-xs text-muted-foreground" data-bind="activity.timestamp" data-mock="true">1 day ago</p>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-start space-x-3">
+                                    <div class="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
+                                        <i class="fas fa-plus text-purple-600 text-xs"></i>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-sm text-foreground" data-bind="activity.description" data-mock="true">
+                                            New QR code <span class="font-medium">Contact Information</span> created
+                                        </p>
+                                        <p class="text-xs text-muted-foreground" data-bind="activity.timestamp" data-mock="true">3 days ago</p>
+                                    </div>
+                                </div>
+                                <!-- @END_MAP )) -->
+                            </div>
+                        </div>
+                    </div>
+                    <!-- @END_COMPONENT: RecentActivity -->
+
+                    <!-- Upgrade Banner -->
+                    <div class="bg-gradient-to-r from-primary to-blue-600 rounded-lg p-6 text-white">
+                        <div class="flex items-start space-x-3">
+                            <i class="fas fa-rocket text-xl mt-1"></i>
+                            <div>
+                                <h3 class="font-semibold mb-1">Upgrade to Pro</h3>
+                                <p class="text-sm text-blue-100 mb-3">Unlock unlimited QR codes, advanced analytics, and custom branding</p>
+                                <button class="bg-white text-primary px-4 py-2 rounded-md text-sm font-medium hover:bg-gray-100 transition-colors">
+                                    View Plans
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- @END_COMPONENT: QRCodesList -->
+        </main>
+    </div>
+
+    <!-- Edit QR Code Modal -->
+    <!-- @COMPONENT: EditQRCodeModal [QR code editing form] -->
+    <div id="editModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 p-4">
+        <div class="bg-card rounded-lg shadow-xl w-full max-w-md">
+            <div class="p-6 border-b border-border">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-semibold text-foreground">Edit QR Code</h3>
+                    <button class="text-muted-foreground hover:text-foreground" data-event="click:closeModal">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="p-6">
+                <form class="space-y-4" data-event="submit:updateQRCode" data-implementation="Should validate and update QR code">
+                    <div>
+                        <label class="block text-sm font-medium text-foreground mb-2">QR Code Name</label>
+                        <input type="text" value="Company Website" 
+                               class="w-full px-3 py-2 border border-input bg-background rounded-md focus:outline-none focus:ring-2 focus:ring-ring" data-mock="true">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-foreground mb-2">Current URL</label>
+                        <input type="url" value="https://company.com/landing" 
+                               class="w-full px-3 py-2 border border-input bg-background rounded-md focus:outline-none focus:ring-2 focus:ring-ring" data-mock="true">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-foreground mb-2">New Destination URL</label>
+                        <input type="url" placeholder="https://new-destination.com" 
+                               class="w-full px-3 py-2 border border-input bg-background rounded-md focus:outline-none focus:ring-2 focus:ring-ring">
+                        <p class="text-xs text-muted-foreground mt-1">Change where this QR code redirects without changing the code itself</p>
+                    </div>
+                    <div class="flex space-x-3 pt-4">
+                        <button type="button" class="flex-1 px-4 py-2 border border-border text-foreground rounded-md hover:bg-accent transition-colors" data-event="click:closeModal">
+                            Cancel
+                        </button>
+                        <button type="submit" class="flex-1 bg-primary text-primary-foreground px-4 py-2 rounded-md hover:bg-primary/90 transition-colors">
+                            Update URL
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: EditQRCodeModal -->
+
+    <script>
+        // TODO: Implement business logic, API calls, or state management
+        (function() {
+            // Modal functionality
+            const editModal = document.getElementById('editModal');
+            const editButtons = document.querySelectorAll('[data-event="click:editQRCode"]');
+            const closeButtons = document.querySelectorAll('[data-event="click:closeModal"]');
+
+            editButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    editModal.classList.remove('hidden');
+                    editModal.classList.add('flex');
+                });
+            });
+
+            closeButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    editModal.classList.add('hidden');
+                    editModal.classList.remove('flex');
+                });
+            });
+
+            // Close modal on outside click
+            editModal.addEventListener('click', (e) => {
+                if (e.target === editModal) {
+                    editModal.classList.add('hidden');
+                    editModal.classList.remove('flex');
+                }
+            });
+
+            // Scan animation for QR codes
+            const qrPlaceholders = document.querySelectorAll('.qr-code-placeholder');
+            qrPlaceholders.forEach(qr => {
+                qr.addEventListener('mouseenter', () => {
+                    qr.classList.add('scan-animation');
+                });
+                qr.addEventListener('mouseleave', () => {
+                    qr.classList.remove('scan-animation');
+                });
+            });
+        })();
+    </script>
+</body>
+</html>
